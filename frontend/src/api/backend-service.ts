@@ -1,4 +1,4 @@
-import { request } from './client'
+import { fetchJson, request } from './client'
 import { moduleMeta } from '@/data/modules'
 import type { ActionResult, EntryRow, OverviewResult, PageResult } from '@/data/types'
 
@@ -58,4 +58,45 @@ export async function loadOverview(): Promise<OverviewResult> {
   const response = await request('/api/overview')
   if (!response.ok) throw new Error('运营概览读取失败')
   return await response.json()
+}
+
+// ---- 离线补测与点位核销 ----
+
+export async function postJson<T>(path: string, body: unknown): Promise<T> {
+  const response = await request(path, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  })
+  if (!response.ok) throw new Error(`接口返回 ${response.status}，办理未完成`)
+  return (await response.json()) as T
+}
+
+export async function fetchSupplement<T>(path: string): Promise<T> {
+  return fetchJson<T>(`/api/supplement${path}`)
+}
+
+export const supplementService = {
+  importTable: (payload: Record<string, unknown>) => postJson('/api/supplement/import', payload),
+  correctRow: (rowId: number, values: Record<string, unknown>) =>
+    postJson(`/api/supplement/rows/${rowId}/correct`, { values }),
+  batches: () => fetchSupplement('/batches'),
+  pendingLogs: () => fetchSupplement('/pending-logs'),
+  vouchers: () => fetchSupplement('/vouchers'),
+  readings: (point: string, sampledAt?: string) => {
+    const query = new URLSearchParams({ point })
+    if (sampledAt) query.set('sampled_at', sampledAt)
+    return fetchSupplement(`/readings?${query.toString()}`)
+  },
+  lateReading: (payload: Record<string, unknown>) => postJson('/api/supplement/late-reading', payload),
+  closeLog: (logId: number, voucherNo: string) =>
+    postJson(`/api/supplement/inspect-logs/${logId}/close`, { voucher_no: voucherNo }),
+  logReview: (logId: number) => fetchSupplement(`/inspect-logs/${logId}/review`),
+  reviews: () => fetchSupplement('/reviews'),
+  closeReview: (caseId: number, adoptedReadingId: number, remark: string) =>
+    postJson(`/api/supplement/reviews/${caseId}/close`, {
+      adopted_reading_id: adoptedReadingId,
+      remark,
+    }),
+  issueHazard: (hazardId: number, team: string) =>
+    postJson(`/api/supplement/hazards/${hazardId}/issue`, { team }),
 }

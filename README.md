@@ -69,6 +69,25 @@ npm run dev
 | 闭坑审查 | `closure_audit` | 闭坑方案 | 闭坑范围、回填方案、复垦面积 |
 | 物资供应 | `supply_chain` | 物资申请 | 物资名称、规格型号、申请数量 |
 
+## 离线补测与核销
+
+巡检员断线期间抄录的补测表由值班员从「离线补测与核销」页面导入瓦斯监测，
+再凭点位补测核销凭据关闭巡检记录里预留的待测项。
+
+| 办理 | 接口 | 说明 |
+| --- | --- | --- |
+| 导入离线补测表 | `POST /api/supplement/import` | 逐行核对点位、采样时刻、单位和填报来源；同表重传不新增读数 |
+| 补正单行 | `POST /api/supplement/rows/{id}/correct` | 未通过归属核对的行单独补正重入，不必重传整表 |
+| 查看两方材料 | `GET /api/supplement/readings?point=&sampled_at=` | 同一采样时刻的离线表 / 人工复测读数与各自凭据 |
+| 巡检核销 | `POST /api/supplement/inspect-logs/{id}/close` | 用凭据关闭预留待测项，一份待测项只接受一份有效结论 |
+| 迟到读数 | `POST /api/supplement/late-reading` | 核对有效受理与原待测项目；已核销的迟到读数只登记复查 |
+| 复查 | `GET /api/supplement/reviews`、`POST /api/supplement/reviews/{id}/close` | 冲突读数保留可查，办结时指定采用的一份 |
+| 隐患下达 | `POST /api/supplement/hazards/{id}/issue` | 超限结论同步隐患整改待办，由对应班组从点位下达 |
+
+冲突判断以「点位 + 采样时刻」为键：读数不同即保留两份并登记复查办理资格，
+两份凭据都可送达，但并发核销时只有一份能关闭待测项。补测批次、凭据、复查案件
+存在以下划线开头的内部表，不改变 18 个业务模块的数量与概览统计。
+
 ## 约定
 
 - 全部模块共享`frontend/src/views/WorkbenchView.vue|tsx`和一套资源路由。
